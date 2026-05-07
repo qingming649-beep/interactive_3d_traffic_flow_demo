@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 交通流模拟 Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background-color: #1a1a2e;
+            color: #fff;
+        }
+        
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #control-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: rgba(30, 30, 46, 0.9);
+            border-radius: 10px;
+            padding: 20px;
+            width: 300px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+        
+        #control-panel h2 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #00d4ff;
+            border-bottom: 2px solid #00d4ff;
+            padding-bottom: 10px;
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 5px;
+            background: #333;
+            outline: none;
+            border-radius: 5px;
+            -webkit-appearance: none;
+        }
+        
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #00d4ff;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .control-group input[type="range"]::-webkit-slider-thumb:hover {
+            background: #00a8cc;
+        }
+        
+        .control-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin-right: 10px;
+            cursor: pointer;
+        }
+        
+        .control-group .checkbox-label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            color: #ccc;
+        }
+        
+        .value-display {
+            text-align: right;
+            font-size: 0.85rem;
+            color: #00d4ff;
+            margin-top: 5px;
+        }
+        
+        #stats-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: rgba(30, 30, 46, 0.9);
+            border-radius: 10px;
+            padding: 20px;
+            width: 300px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+        
+        #stats-panel h2 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #00d4ff;
+            border-bottom: 2px solid #00d4ff;
+            padding-bottom: 10px;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding: 8px;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 5px;
+        }
+        
+        .stat-label {
+            color: #ccc;
+            font-size: 0.9rem;
+        }
+        
+        .stat-value {
+            color: #00d4ff;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        
+        .queue-display {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #333;
+        }
+        
+        .queue-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding: 5px;
+            background-color: rgba(0, 0, 0, 0.1);
+            border-radius: 3px;
+        }
+        
+        .queue-label {
+            color: #ccc;
+            font-size: 0.85rem;
+        }
+        
+        .queue-value {
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+        
+        .congestion-low { color: #00ff00; }
+        .congestion-medium { color: #ffff00; }
+        .congestion-high { color: #ff9900; }
+        .congestion-critical { color: #ff0000; }
+        
+        #light-status {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(30, 30, 46, 0.9);
+            border-radius: 10px;
+            padding: 15px 30px;
+            text-align: center;
+            z-index: 100;
+        }
+        
+        #light-status h3 {
+            margin-bottom: 10px;
+            color: #fff;
+        }
+        
+        .light-indicator {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin: 0 10px;
+            box-shadow: 0 0 10px;
+        }
+        
+        .light-red { background-color: #ff0000; box-shadow-color: #ff0000; }
+        .light-yellow { background-color: #ffff00; box-shadow-color: #ffff00; }
+        .light-green { background-color: #00ff00; box-shadow-color: #00ff00; }
+        
+        #info-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: rgba(30, 30, 46, 0.9);
+            border-radius: 10px;
+            padding: 15px;
+            width: 200px;
+            z-index: 100;
+            font-size: 0.85rem;
+        }
+        
+        #info-panel p {
+            margin-bottom: 8px;
+            color: #ccc;
+        }
+        
+        #info-panel .highlight {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+        
+        /* 调试面板样式 */
+        #debug-panel {
+            position: absolute;
+            top: 20px;
+            left: 340px;
+            background-color: rgba(30, 30, 46, 0.95);
+            border-radius: 10px;
+            padding: 15px;
+            width: 350px;
+            max-height: 600px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.8rem;
+        }
+        
+        #debug-panel h3 {
+            color: #00d4ff;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+        }
+        
+        #debug-panel .debug-section {
+            margin-bottom: 15px;
+        }
+        
+        #debug-panel .debug-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            padding: 3px;
+            background-color: rgba(0, 0, 0, 0.1);
+            border-radius: 3px;
+        }
+        
+        #debug-panel .debug-label {
+            color: #aaa;
+        }
+        
+        #debug-panel .debug-value {
+            color: #0f0;
+            font-weight: bold;
+        }
+        
+        #debug-panel .debug-value.warning {
+            color: #ff0;
+        }
+        
+        #debug-panel .debug-value.error {
+            color: #f00;
+        }
+        
+        #debug-panel .debug-log {
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 5px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        
+        #debug-panel .log-entry {
+            margin-bottom: 5px;
+            padding: 2px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        #debug-panel .log-time {
+            color: #666;
+            margin-right: 8px;
+        }
+        
+        #debug-panel .log-info {
+            color: #0ff;
+        }
+        
+        #debug-panel .log-warning {
+            color: #ff0;
+        }
+        
+        #debug-panel .log-error {
+            color: #f00;
+        }
+        
+        #debug-panel .log-success {
+            color: #0f0;
+        }
+        
+        #debug-toggle {
+            position: absolute;
+            top: 20px;
+            left: 340px;
+            background-color: rgba(30, 30, 46, 0.9);
+            border-radius: 5px;
+            padding: 8px 15px;
+            color: #00d4ff;
+            cursor: pointer;
+            z-index: 101;
+            font-size: 0.9rem;
+            border: 1px solid #00d4ff;
+            transition: all 0.3s;
+            font-family: 'Arial', sans-serif;
+            outline: none;
+        }
+        
+        #debug-toggle:hover {
+            background-color: rgba(0, 212, 255, 0.2);
+        }
+        
+        #debug-toggle:focus {
+            box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="canvas-container"></div>
+        
+        <!-- 调试面板切换按钮 -->
+        <button id="debug-toggle" type="button" onclick="DebugManager.toggle()">🔧 调试面板</button>
+        
+        <!-- 调试面板 -->
+        <div id="debug-panel" style="display: none;">
+            <h3>🔧 调试面板</h3>
+            
+            <div class="debug-section">
+                <h4 style="color: #aaa; margin-bottom: 8px;">红绿灯状态</h4>
+                <div class="debug-item">
+                    <span class="debug-label">东西向状态:</span>
+                    <span class="debug-value" id="debug-ew-state">绿灯</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">东西向剩余:</span>
+                    <span class="debug-value" id="debug-ew-remaining">27秒</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">南北向状态:</span>
+                    <span class="debug-value" id="debug-ns-state">红灯</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">南北向剩余:</span>
+                    <span class="debug-value" id="debug-ns-remaining">30秒</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">优先模式:</span>
+                    <span class="debug-value" id="debug-priority-mode">关闭</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">主干道绿灯时长:</span>
+                    <span class="debug-value" id="debug-main-green">27秒</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">次干道绿灯时长:</span>
+                    <span class="debug-value" id="debug-side-green">27秒</span>
+                </div>
+            </div>
+            
+            <div class="debug-section">
+                <h4 style="color: #aaa; margin-bottom: 8px;">车辆统计</h4>
+                <div class="debug-item">
+                    <span class="debug-label">总车辆数:</span>
+                    <span class="debug-value" id="debug-total-vehicles">0</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">正在行驶:</span>
+                    <span class="debug-value" id="debug-moving-vehicles">0</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">正在等待:</span>
+                    <span class="debug-value" id="debug-waiting-vehicles">0</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">已通过:</span>
+                    <span class="debug-value" id="debug-passed-vehicles">0</span>
+                </div>
+            </div>
+            
+            <div class="debug-section">
+                <h4 style="color: #aaa; margin-bottom: 8px;">各方向排队长度</h4>
+                <div class="debug-item">
+                    <span class="debug-label">北方向:</span>
+                    <span class="debug-value" id="debug-queue-north">0</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">南方向:</span>
+                    <span class="debug-value" id="debug-queue-south">0</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">东方向:</span>
+                    <span class="debug-value" id="debug-queue-east">0</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">西方向:</span>
+                    <span class="debug-value" id="debug-queue-west">0</span>
+                </div>
+            </div>
+            
+            <div class="debug-section">
+                <h4 style="color: #aaa; margin-bottom: 8px;">性能指标</h4>
+                <div class="debug-item">
+                    <span class="debug-label">FPS:</span>
+                    <span class="debug-value" id="debug-fps">60</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">平均等待时间:</span>
+                    <span class="debug-value" id="debug-avg-wait">0秒</span>
+                </div>
+                <div class="debug-item">
+                    <span class="debug-label">最大等待时间:</span>
+                    <span class="debug-value" id="debug-max-wait">0秒</span>
+                </div>
+            </div>
+            
+            <div class="debug-section">
+                <h4 style="color: #aaa; margin-bottom: 8px;">事件日志</h4>
+                <div class="debug-log" id="debug-log">
+                    <div class="log-entry">
+                        <span class="log-time">[00:00:00]</span>
+                        <span class="log-info">系统初始化完成</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 控制面板 -->
+        <div id="control-panel">
+            <h2>控制面板</h2>
+            
+            <div class="control-group">
+                <label for="spawn-rate">车辆生成速度 (辆/秒)</label>
+                <input type="range" id="spawn-rate" min="0.5" max="5" step="0.1" value="1.5">
+                <div class="value-display" id="spawn-rate-value">1.5 辆/秒</div>
+            </div>
+            
+            <div class="control-group">
+                <label for="light-cycle">红绿灯周期 (秒)</label>
+                <input type="range" id="light-cycle" min="10" max="60" step="5" value="30">
+                <div class="value-display" id="light-cycle-value">30 秒</div>
+            </div>
+            
+            <div class="control-group">
+                <label for="vehicle-speed">车辆速度</label>
+                <input type="range" id="vehicle-speed" min="1" max="10" step="0.5" value="5">
+                <div class="value-display" id="vehicle-speed-value">5</div>
+            </div>
+            
+            <div class="control-group">
+                <label for="safe-distance">安全距离</label>
+                <input type="range" id="safe-distance" min="1" max="5" step="0.5" value="2">
+                <div class="value-display" id="safe-distance-value">2 单位</div>
+            </div>
+            
+            <div class="control-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="priority-mode">
+                    <span>优先主干道模式</span>
+                </label>
+                <div class="value-display" style="margin-top: 5px; font-size: 0.8rem;">
+                    东西向绿灯时间 ×1.5，南北向 ÷1.5
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label class="checkbox-label" id="reset-simulation">
+                    <span style="color: #00d4ff; cursor: pointer;">🔄 重置模拟</span>
+                </label>
+            </div>
+        </div>
+        
+        <!-- 统计面板 -->
+        <div id="stats-panel">
+            <h2>实时统计</h2>
+            
+            <div class="stat-item">
+                <span class="stat-label">当前车辆数:</span>
+                <span class="stat-value" id="total-vehicles">0</span>
+            </div>
+            
+            <div class="stat-item">
+                <span class="stat-label">已通过车辆数:</span>
+                <span class="stat-value" id="passed-vehicles">0</span>
+            </div>
+            
+            <div class="stat-item">
+                <span class="stat-label">平均等待时间:</span>
+                <span class="stat-value" id="avg-wait-time">0 秒</span>
+            </div>
+            
+            <div class="stat-item">
+                <span class="stat-label">平均速度:</span>
+                <span class="stat-value" id="avg-speed">0</span>
+            </div>
+            
+            <div class="stat-item">
+                <span class="stat-label">整体拥堵程度:</span>
+                <span class="stat-value congestion-low" id="congestion-level">低</span>
+            </div>
+            
+            <div class="queue-display">
+                <h3 style="margin-bottom: 10px; color: #00d4ff; font-size: 1rem;">各方向排队车辆</h3>
+                
+                <div class="queue-item">
+                    <span class="queue-label">北方向:</span>
+                    <span class="queue-value congestion-low" id="queue-north">0</span>
+                </div>
+                
+                <div class="queue-item">
+                    <span class="queue-label">南方向:</span>
+                    <span class="queue-value congestion-low" id="queue-south">0</span>
+                </div>
+                
+                <div class="queue-item">
+                    <span class="queue-label">东方向:</span>
+                    <span class="queue-value congestion-low" id="queue-east">0</span>
+                </div>
+                
+                <div class="queue-item">
+                    <span class="queue-label">西方向:</span>
+                    <span class="queue-value congestion-low" id="queue-west">0</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 红绿灯状态 -->
+        <div id="light-status">
+            <h3>红绿灯状态</h3>
+            <div>
+                <span>东西方向:</span>
+                <span class="light-indicator light-green" id="ew-light"></span>
+                <span id="ew-status">绿灯</span>
+                <span style="margin: 0 20px; color: #666;">|</span>
+                <span>南北方向:</span>
+                <span class="light-indicator light-red" id="ns-light"></span>
+                <span id="ns-status">红灯</span>
+            </div>
+            <div style="margin-top: 10px; color: #ccc; font-size: 0.9rem;">
+                下次切换: <span id="next-switch">30</span> 秒
+            </div>
+        </div>
+        
+        <!-- 信息面板 -->
+        <div id="info-panel">
+            <p>操作说明:</p>
+            <p>🖱️ 鼠标拖动旋转视角</p>
+            <p>🔍 滚轮缩放</p>
+            <p>🚗 车辆颜色表示拥堵:</p>
+            <p style="margin-left: 15px;">
+                <span class="highlight">绿色</span> - 正常行驶
+            </p>
+            <p style="margin-left: 15px;">
+                <span class="highlight">黄色</span> - 轻微拥堵
+            </p>
+            <p style="margin-left: 15px;">
+                <span class="highlight">红色</span> - 严重拥堵
+            </p>
+        </div>
+    </div>
+    
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+    // ============================================
+    // 模块 1: 配置与常量
+    // ============================================
+    const Config = {
+        // 交通模拟参数
+        spawnRate: 1.5,           // 每秒生成车辆数
+        lightCycle: 30,           // 红绿灯周期（秒）
+        vehicleSpeed: 5,          // 车辆基础速度
+        safeDistance: 2,          // 车辆安全距离
+        priorityMode: false,      // 优先主干道模式
+        mainRoadMultiplier: 1.5,  // 主干道绿灯时间倍数
+        yellowTime: 3,            // 黄灯时间（秒）
+        
+        // 道路配置
+        roadConfig: {
+            roadWidth: 8,
+            laneWidth: 3.5,
+            laneCount: 2,
+            intersectionSize: 10,
+            roadLength: 40
+        },
+        
+        // 调试配置
+        debug: {
+            enabled: false,
+            maxLogEntries: 50
+        }
+    };
+    
+    // ============================================
+    // 模块 2: 调试管理器
+    // ============================================
+    const DebugManager = {
+        logs: [],
+        frameCount: 0,
+        lastFpsUpdate: 0,
+        fps: 60,
+        
+        toggle() {
+            Config.debug.enabled = !Config.debug.enabled;
+            const panel = document.getElementById('debug-panel');
+            panel.style.display = Config.debug.enabled ? 'block' : 'none';
+            
+            if (Config.debug.enabled) {
+                this.log('info', '调试面板已开启');
+            } else {
+                this.log('info', '调试面板已关闭');
+            }
+        },
+        
+        log(type, message) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false });
+            
+            const logEntry = {
+                time: timeStr,
+                type: type,
+                message: message
+            };
+            
+            this.logs.push(logEntry);
+            
+            // 限制日志数量
+            if (this.logs.length > Config.debug.maxLogEntries) {
+                this.logs.shift();
+            }
+            
+            // 输出到控制台
+            const consoleStyles = {
+                info: 'color: #0ff;',
+                warning: 'color: #ff0;',
+                error: 'color: #f00;',
+                success: 'color: #0f0;'
+            };
+            console.log(`%c[${timeStr}] [${type.toUpperCase()}] ${message}`, consoleStyles[type] || '');
+            
+            // 更新UI
+            this.updateLogUI();
+        },
+        
+        updateLogUI() {
+            if (!Config.debug.enabled) return;
+            
+            const logContainer = document.getElementById('debug-log');
+            if (!logContainer) return;
+            
+            logContainer.innerHTML = '';
+            
+            this.logs.forEach(entry => {
+                const logDiv = document.createElement('div');
+                logDiv.className = 'log-entry';
+                logDiv.innerHTML = `
+                    <span class="log-time">[${entry.time}]</span>
+                    <span class="log-${entry.type}">${entry.message}</span>
+                `;
+                logContainer.appendChild(logDiv);
+            });
+            
+            // 滚动到底部
+            logContainer.scrollTop = logContainer.scrollHeight;
+        },
+        
+        updateFPS(deltaTime) {
+            this.frameCount++;
+            this.lastFpsUpdate += deltaTime;
+            
+            if (this.lastFpsUpdate >= 1) {
+                this.fps = Math.round(this.frameCount / this.lastFpsUpdate);
+                this.frameCount = 0;
+                this.lastFpsUpdate = 0;
+                
+                if (Config.debug.enabled) {
+                    const fpsElement = document.getElementById('debug-fps');
+                    if (fpsElement) {
+                        fpsElement.textContent = this.fps;
+                        fpsElement.className = 'debug-value' + (this.fps < 30 ? ' warning' : '');
+                    }
+                }
+            }
+        },
+        
+        updateAll() {
+            if (!Config.debug.enabled) return;
+            
+            // 更新红绿灯状态
+            const ewState = document.getElementById('debug-ew-state');
+            const nsState = document.getElementById('debug-ns-state');
+            const ewRemaining = document.getElementById('debug-ew-remaining');
+            const nsRemaining = document.getElementById('debug-ns-remaining');
+            const priorityMode = document.getElementById('debug-priority-mode');
+            const mainGreen = document.getElementById('debug-main-green');
+            const sideGreen = document.getElementById('debug-side-green');
+            
+            if (ewState) ewState.textContent = TrafficLightManager.eastWest.current;
+            if (nsState) nsState.textContent = TrafficLightManager.northSouth.current;
+            if (ewRemaining) ewRemaining.textContent = TrafficLightManager.eastWest.nextChange.toFixed(1) + '秒';
+            if (nsRemaining) nsRemaining.textContent = TrafficLightManager.northSouth.nextChange.toFixed(1) + '秒';
+            if (priorityMode) priorityMode.textContent = Config.priorityMode ? '开启' : '关闭';
+            
+            // 计算绿灯时长
+            const baseGreenTime = Config.lightCycle - Config.yellowTime;
+            const mainRoadGreen = Config.priorityMode ? baseGreenTime * Config.mainRoadMultiplier : baseGreenTime;
+            const sideRoadGreen = Config.priorityMode ? baseGreenTime / Config.mainRoadMultiplier : baseGreenTime;
+            
+            if (mainGreen) mainGreen.textContent = mainRoadGreen.toFixed(1) + '秒';
+            if (sideGreen) sideGreen.textContent = sideRoadGreen.toFixed(1) + '秒';
+            
+            // 更新车辆统计
+            const totalVehicles = document.getElementById('debug-total-vehicles');
+            const movingVehicles = document.getElementById('debug-moving-vehicles');
+            const waitingVehicles = document.getElementById('debug-waiting-vehicles');
+            const passedVehicles = document.getElementById('debug-passed-vehicles');
+            
+            if (totalVehicles) totalVehicles.textContent = VehicleManager.vehicles.length;
+            if (passedVehicles) passedVehicles.textContent = StatsManager.stats.passedVehicles;
+            
+            // 计算行驶和等待的车辆数
+            let movingCount = 0;
+            let waitingCount = 0;
+            VehicleManager.vehicles.forEach(v => {
+                if (v.isWaiting) waitingCount++;
+                else movingCount++;
+            });
+            
+            if (movingVehicles) movingVehicles.textContent = movingCount;
+            if (waitingVehicles) waitingVehicles.textContent = waitingCount;
+            
+            // 更新排队长度
+            const queues = StatsManager.stats.queues;
+            const queueNorth = document.getElementById('debug-queue-north');
+            const queueSouth = document.getElementById('debug-queue-south');
+            const queueEast = document.getElementById('debug-queue-east');
+            const queueWest = document.getElementById('debug-queue-west');
+            
+            if (queueNorth) queueNorth.textContent = queues.north;
+            if (queueSouth) queueSouth.textContent = queues.south;
+            if (queueEast) queueEast.textContent = queues.east;
+            if (queueWest) queueWest.textContent = queues.west;
+            
+            // 更新等待时间
+            const avgWait = document.getElementById('debug-avg-wait');
+            const maxWait = document.getElementById('debug-max-wait');
+            
+            if (StatsManager.stats.waitTimes.length > 0) {
+                const avg = StatsManager.stats.waitTimes.reduce((a, b) => a + b, 0) / StatsManager.stats.waitTimes.length;
+                const max = Math.max(...StatsManager.stats.waitTimes);
+                if (avgWait) avgWait.textContent = avg.toFixed(1) + '秒';
+                if (maxWait) maxWait.textContent = max.toFixed(1) + '秒';
+            }
+        }
+    };
+    
+    // ============================================
+    // 模块 3: 场景与渲染
+    // ============================================
+    const SceneManager = {
+        scene: null,
+        camera: null,
+        renderer: null,
+        
+        mouseDown: false,
+        mouseX: 0,
+        mouseY: 0,
+        cameraTheta: Math.PI / 4,
+        cameraPhi: Math.PI / 4,
+        cameraRadius: 50,
+        
+        init() {
+            // 创建场景
+            this.scene = new THREE.Scene();
+            this.scene.background = new THREE.Color(0x1a1a2e);
+            
+            // 创建相机
+            this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            this.updateCameraPosition();
+            
+            // 创建渲染器
+            this.renderer = new THREE.WebGLRenderer({ antialias: true });
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.renderer.setPixelRatio(window.devicePixelRatio);
+            this.renderer.shadowMap.enabled = true;
+            document.getElementById('canvas-container').appendChild(this.renderer.domElement);
+            
+            // 添加灯光
+            this.addLights();
+            
+            // 添加事件监听
+            this.addEventListeners();
+            
+            DebugManager.log('success', '场景初始化完成');
+        },
+        
+        addLights() {
+            // 环境光
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            this.scene.add(ambientLight);
+            
+            // 方向光
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(20, 30, 10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            this.scene.add(directionalLight);
+        },
+        
+        addEventListeners() {
+            const canvas = this.renderer.domElement;
+            
+            // 鼠标控制
+            canvas.addEventListener('mousedown', (e) => {
+                this.mouseDown = true;
+                this.mouseX = e.clientX;
+                this.mouseY = e.clientY;
+            });
+            
+            canvas.addEventListener('mouseup', () => {
+                this.mouseDown = false;
+            });
+            
+            canvas.addEventListener('mousemove', (e) => {
+                if (!this.mouseDown) return;
+                
+                const deltaX = e.clientX - this.mouseX;
+                const deltaY = e.clientY - this.mouseY;
+                
+                this.cameraTheta -= deltaX * 0.01;
+                this.cameraPhi = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, this.cameraPhi - deltaY * 0.01));
+                
+                this.mouseX = e.clientX;
+                this.mouseY = e.clientY;
+                
+                this.updateCameraPosition();
+            });
+            
+            canvas.addEventListener('wheel', (e) => {
+                this.cameraRadius = Math.max(20, Math.min(100, this.cameraRadius + e.deltaY * 0.05));
+                this.updateCameraPosition();
+            });
+            
+            // 窗口大小调整
+            window.addEventListener('resize', () => {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        },
+        
+        updateCameraPosition() {
+            this.camera.position.x = this.cameraRadius * Math.sin(this.cameraPhi) * Math.cos(this.cameraTheta);
+            this.camera.position.y = this.cameraRadius * Math.cos(this.cameraPhi);
+            this.camera.position.z = this.cameraRadius * Math.sin(this.cameraPhi) * Math.sin(this.cameraTheta);
+            this.camera.lookAt(0, 0, 0);
+        },
+        
+        render() {
+            this.renderer.render(this.scene, this.camera);
+        }
+    };
+    
+    // ============================================
+    // 模块 4: 道路与环境
+    // ============================================
+    const RoadManager = {
+        createRoads() {
+            const { roadConfig } = Config;
+            
+            // 地面
+            const groundGeometry = new THREE.PlaneGeometry(100, 100);
+            const groundMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x2d5a27,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            SceneManager.scene.add(ground);
+            
+            // 道路材质
+            const roadMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x333333,
+                roughness: 0.9,
+                metalness: 0.1
+            });
+            
+            // 东西向道路
+            const roadEW = new THREE.Mesh(
+                new THREE.PlaneGeometry(roadConfig.roadWidth, roadConfig.roadLength * 2),
+                roadMaterial
+            );
+            roadEW.rotation.x = -Math.PI / 2;
+            roadEW.position.y = 0.01;
+            roadEW.receiveShadow = true;
+            SceneManager.scene.add(roadEW);
+            
+            // 南北向道路
+            const roadNS = new THREE.Mesh(
+                new THREE.PlaneGeometry(roadConfig.roadLength * 2, roadConfig.roadWidth),
+                roadMaterial
+            );
+            roadNS.rotation.x = -Math.PI / 2;
+            roadNS.position.y = 0.01;
+            roadNS.receiveShadow = true;
+            SceneManager.scene.add(roadNS);
+            
+            // 道路标线
+            this.createRoadMarkings();
+            
+            DebugManager.log('success', '道路创建完成');
+        },
+        
+        createRoadMarkings() {
+            const { roadConfig } = Config;
+            
+            // 标线材质
+            const lineMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xffffff,
+                emissive: 0xffffff,
+                emissiveIntensity: 0.3
+            });
+            
+            const stopLineMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xffffff,
+                emissive: 0xffffff,
+                emissiveIntensity: 0.5
+            });
+            
+            // 中心线
+            const centerLineGeometry = new THREE.PlaneGeometry(0.2, roadConfig.roadLength * 2);
+            
+            // 东西向中心线
+            const centerLineEW = new THREE.Mesh(centerLineGeometry, lineMaterial);
+            centerLineEW.rotation.x = -Math.PI / 2;
+            centerLineEW.position.y = 0.02;
+            SceneManager.scene.add(centerLineEW);
+            
+            // 南北向中心线
+            const centerLineNS = new THREE.Mesh(
+                new THREE.PlaneGeometry(roadConfig.roadLength * 2, 0.2),
+                lineMaterial
+            );
+            centerLineNS.rotation.x = -Math.PI / 2;
+            centerLineNS.position.y = 0.02;
+            SceneManager.scene.add(centerLineNS);
+            
+            // 停止线
+            const stopLineGeometry = new THREE.PlaneGeometry(roadConfig.roadWidth / 2 - 0.5, 0.4);
+            
+            // 东方向停止线
+            const stopLineE = new THREE.Mesh(stopLineGeometry, stopLineMaterial);
+            stopLineE.rotation.x = -Math.PI / 2;
+            stopLineE.position.set(roadConfig.intersectionSize + 1, 0.02, 0);
+            SceneManager.scene.add(stopLineE);
+            
+            // 西方向停止线
+            const stopLineW = new THREE.Mesh(stopLineGeometry, stopLineMaterial);
+            stopLineW.rotation.x = -Math.PI / 2;
+            stopLineW.position.set(-(roadConfig.intersectionSize + 1), 0.02, 0);
+            SceneManager.scene.add(stopLineW);
+            
+            // 南方向停止线
+            const stopLineS = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.4, roadConfig.roadWidth / 2 - 0.5),
+                stopLineMaterial
+            );
+            stopLineS.rotation.x = -Math.PI / 2;
+            stopLineS.position.set(0, 0.02, roadConfig.intersectionSize + 1);
+            SceneManager.scene.add(stopLineS);
+            
+            // 北方向停止线
+            const stopLineN = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.4, roadConfig.roadWidth / 2 - 0.5),
+                stopLineMaterial
+            );
+            stopLineN.rotation.x = -Math.PI / 2;
+            stopLineN.position.set(0, 0.02, -(roadConfig.intersectionSize + 1));
+            SceneManager.scene.add(stopLineN);
+        }
+    };
+    
+    // ============================================
+    // 模块 5: 红绿灯管理
+    // ============================================
+    const TrafficLightManager = {
+        eastWest: {
+            current: 'green',
+            nextChange: 0,
+            lights: []
+        },
+        northSouth: {
+            current: 'red',
+            nextChange: 0,
+            lights: []
+        },
+        
+        materials: {
+            red: null,
+            yellow: null,
+            green: null,
+            off: null
+        },
+        
+        init() {
+            this.createTrafficLights();
+            this.reset();
+            DebugManager.log('success', '红绿灯系统初始化完成');
+        },
+        
+        createTrafficLights() {
+            const { roadConfig } = Config;
+            
+            // 灯杆材质
+            const lightPoleMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x555555,
+                roughness: 0.7,
+                metalness: 0.3
+            });
+            
+            // 灯箱材质
+            const lightBoxMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x222222,
+                roughness: 0.5,
+                metalness: 0.5
+            });
+            
+            // 灯的材质
+            this.materials.red = new THREE.MeshStandardMaterial({ 
+                color: 0xff0000,
+                emissive: 0xff0000,
+                emissiveIntensity: 0.5
+            });
+            
+            this.materials.yellow = new THREE.MeshStandardMaterial({ 
+                color: 0xffff00,
+                emissive: 0xffff00,
+                emissiveIntensity: 0.5
+            });
+            
+            this.materials.green = new THREE.MeshStandardMaterial({ 
+                color: 0x00ff00,
+                emissive: 0x00ff00,
+                emissiveIntensity: 0.5
+            });
+            
+            this.materials.off = new THREE.MeshStandardMaterial({ 
+                color: 0x333333,
+                emissive: 0x000000,
+                emissiveIntensity: 0
+            });
+            
+            // 创建红绿灯组
+            const createLightGroup = (x, z, rotation, isEastWest) => {
+                const group = new THREE.Group();
+                
+                // 灯杆
+                const pole = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.2, 0.2, 5, 8),
+                    lightPoleMaterial
+                );
+                pole.position.y = 2.5;
+                pole.castShadow = true;
+                group.add(pole);
+                
+                // 灯箱
+                const lightBox = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.5, 0.8, 0.5),
+                    lightBoxMaterial
+                );
+                lightBox.position.set(0, 4.5, 0);
+                lightBox.castShadow = true;
+                group.add(lightBox);
+                
+                // 灯
+                const lightGeometry = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 16);
+                
+                const redLight = new THREE.Mesh(lightGeometry, this.materials.red);
+                redLight.rotation.x = Math.PI / 2;
+                redLight.position.set(-0.4, 4.5, 0.26);
+                redLight.castShadow = true;
+                group.add(redLight);
+                
+                const yellowLight = new THREE.Mesh(lightGeometry, this.materials.off);
+                yellowLight.rotation.x = Math.PI / 2;
+                yellowLight.position.set(0, 4.5, 0.26);
+                yellowLight.castShadow = true;
+                group.add(yellowLight);
+                
+                const greenLight = new THREE.Mesh(lightGeometry, this.materials.off);
+                greenLight.rotation.x = Math.PI / 2;
+                greenLight.position.set(0.4, 4.5, 0.26);
+                greenLight.castShadow = true;
+                group.add(greenLight);
+                
+                // 存储引用
+                group.userData = {
+                    isEastWest: isEastWest,
+                    redLight: redLight,
+                    yellowLight: yellowLight,
+                    greenLight: greenLight
+                };
+                
+                group.position.set(x, 0, z);
+                group.rotation.y = rotation;
+                
+                return group;
+            };
+            
+            // 四个角落的红绿灯
+            const cornerOffset = roadConfig.intersectionSize + 2;
+            
+            // 东南角 - 控制东西向
+            const lightSE = createLightGroup(cornerOffset, cornerOffset, Math.PI, true);
+            SceneManager.scene.add(lightSE);
+            
+            // 西南角 - 控制东西向
+            const lightSW = createLightGroup(-cornerOffset, cornerOffset, 0, true);
+            SceneManager.scene.add(lightSW);
+            
+            // 东北角 - 控制南北向
+            const lightNE = createLightGroup(cornerOffset, -cornerOffset, Math.PI / 2, false);
+            SceneManager.scene.add(lightNE);
+            
+            // 西北角 - 控制南北向
+            const lightNW = createLightGroup(-cornerOffset, -cornerOffset, -Math.PI / 2, false);
+            SceneManager.scene.add(lightNW);
+            
+            // 存储红绿灯引用
+            this.eastWest.lights = [lightSE, lightSW];
+            this.northSouth.lights = [lightNE, lightNW];
+        },
+        
+        reset() {
+            const baseGreenTime = Config.lightCycle - Config.yellowTime;
+            const isEastWestFirst = true; // 东西向先绿
+            
+            if (isEastWestFirst) {
+                this.eastWest.current = 'green';
+                this.northSouth.current = 'red';
+                
+                // 计算绿灯时长
+                const mainRoadGreen = Config.priorityMode ? baseGreenTime * Config.mainRoadMultiplier : baseGreenTime;
+                const sideRoadGreen = Config.priorityMode ? baseGreenTime / Config.mainRoadMultiplier : baseGreenTime;
+                
+                // 东西向是主干道
+                this.eastWest.nextChange = mainRoadGreen;
+                this.northSouth.nextChange = mainRoadGreen + Config.yellowTime;
+            }
+            
+            this.updateVisuals();
+            this.updateUI();
+            
+            DebugManager.log('info', `红绿灯重置 - 东西向: ${this.eastWest.current}, 南北向: ${this.northSouth.current}`);
+            DebugManager.log('info', `优先模式: ${Config.priorityMode ? '开启' : '关闭'}, 主干道绿灯: ${(Config.priorityMode ? baseGreenTime * Config.mainRoadMultiplier : baseGreenTime).toFixed(1)}秒`);
+        },
+        
+        update(deltaTime) {
+            this.eastWest.nextChange -= deltaTime;
+            this.northSouth.nextChange -= deltaTime;
+            
+            // 检查是否需要切换
+            if (this.eastWest.nextChange <= 0 || this.northSouth.nextChange <= 0) {
+                this.switchLights();
+            }
+        },
+        
+        switchLights() {
+            const baseGreenTime = Config.lightCycle - Config.yellowTime;
+            const mainRoadGreen = Config.priorityMode ? baseGreenTime * Config.mainRoadMultiplier : baseGreenTime;
+            const sideRoadGreen = Config.priorityMode ? baseGreenTime / Config.mainRoadMultiplier : baseGreenTime;
+            
+            const prevEWState = this.eastWest.current;
+            const prevNSState = this.northSouth.current;
+            
+            // 记录优先模式状态
+            const priorityStatus = Config.priorityMode ? '开启' : '关闭';
+            
+            if (this.eastWest.current === 'green') {
+                // 东西向绿灯变黄灯
+                this.eastWest.current = 'yellow';
+                this.eastWest.nextChange = Config.yellowTime;
+                this.northSouth.nextChange = Config.yellowTime;
+                
+                DebugManager.log('warning', `[周期结束] 东西向绿灯结束`);
+                DebugManager.log('info', `  优先模式: ${priorityStatus}`);
+                DebugManager.log('info', `  下一个周期 - 南北向绿灯时长: ${sideRoadGreen.toFixed(1)}秒`);
+            } else if (this.eastWest.current === 'yellow') {
+                // 东西向黄灯变红，南北向变绿
+                this.eastWest.current = 'red';
+                this.northSouth.current = 'green';
+                
+                // 南北向现在是绿灯，计算其绿灯时长
+                // 注意：东西向是主干道，南北向是次干道
+                this.eastWest.nextChange = sideRoadGreen + Config.yellowTime;
+                this.northSouth.nextChange = sideRoadGreen;
+                
+                DebugManager.log('warning', `[周期开始] 南北向绿灯开始`);
+                DebugManager.log('info', `  优先模式: ${priorityStatus}`);
+                DebugManager.log('info', `  南北向绿灯时长: ${sideRoadGreen.toFixed(1)}秒 (周期: ${Config.lightCycle}秒)`);
+                if (Config.priorityMode) {
+                    DebugManager.log('warning', `  ⚠️ 优先模式已开启: 东西向=主干道(${mainRoadGreen.toFixed(1)}秒), 南北向=次干道(${sideRoadGreen.toFixed(1)}秒)`);
+                    DebugManager.log('warning', `  ⚠️ 主干道绿灯时长是次干道的 ${(mainRoadGreen / sideRoadGreen).toFixed(1)} 倍`);
+                } else {
+                    DebugManager.log('info', `  东西向绿灯时长: ${mainRoadGreen.toFixed(1)}秒 (与南北向相同)`);
+                }
+            } else if (this.northSouth.current === 'green') {
+                // 南北向绿灯变黄灯
+                this.northSouth.current = 'yellow';
+                this.northSouth.nextChange = Config.yellowTime;
+                this.eastWest.nextChange = Config.yellowTime;
+                
+                DebugManager.log('warning', `[周期结束] 南北向绿灯结束`);
+                DebugManager.log('info', `  优先模式: ${priorityStatus}`);
+                DebugManager.log('info', `  下一个周期 - 东西向绿灯时长: ${mainRoadGreen.toFixed(1)}秒`);
+            } else if (this.northSouth.current === 'yellow') {
+                // 南北向黄灯变红，东西向变绿
+                this.northSouth.current = 'red';
+                this.eastWest.current = 'green';
+                
+                // 东西向是主干道
+                this.northSouth.nextChange = mainRoadGreen + Config.yellowTime;
+                this.eastWest.nextChange = mainRoadGreen;
+                
+                DebugManager.log('warning', `[周期开始] 东西向绿灯开始`);
+                DebugManager.log('info', `  优先模式: ${priorityStatus}`);
+                DebugManager.log('info', `  东西向绿灯时长: ${mainRoadGreen.toFixed(1)}秒 (周期: ${Config.lightCycle}秒)`);
+                if (Config.priorityMode) {
+                    DebugManager.log('warning', `  ⚠️ 优先模式已开启: 东西向=主干道(${mainRoadGreen.toFixed(1)}秒), 南北向=次干道(${sideRoadGreen.toFixed(1)}秒)`);
+                    DebugManager.log('warning', `  ⚠️ 主干道绿灯时长是次干道的 ${(mainRoadGreen / sideRoadGreen).toFixed(1)} 倍`);
+                } else {
+                    DebugManager.log('info', `  南北向绿灯时长: ${sideRoadGreen.toFixed(1)}秒 (与东西向相同)`);
+                }
+            }
+            
+            this.updateVisuals();
+            this.updateUI();
+            
+            // 检查状态变化
+            if (prevEWState !== this.eastWest.current || prevNSState !== this.northSouth.current) {
+                // 触发车辆检查，让绿灯方向的车辆开始移动
+                VehicleManager.checkTrafficLightChange();
+            }
+        },
+        
+        updateVisuals() {
+            // 更新东西向灯
+            this.eastWest.lights.forEach(light => {
+                const { redLight, yellowLight, greenLight } = light.userData;
+                
+                // 重置所有灯
+                redLight.material = this.materials.off;
+                yellowLight.material = this.materials.off;
+                greenLight.material = this.materials.off;
+                
+                // 点亮对应颜色
+                if (this.eastWest.current === 'red') {
+                    redLight.material = this.materials.red;
+                } else if (this.eastWest.current === 'yellow') {
+                    yellowLight.material = this.materials.yellow;
+                } else if (this.eastWest.current === 'green') {
+                    greenLight.material = this.materials.green;
+                }
+            });
+            
+            // 更新南北向灯
+            this.northSouth.lights.forEach(light => {
+                const { redLight, yellowLight, greenLight } = light.userData;
+                
+                // 重置所有灯
+                redLight.material = this.materials.off;
+                yellowLight.material = this.materials.off;
+                greenLight.material = this.materials.off;
+                
+                // 点亮对应颜色
+                if (this.northSouth.current === 'red') {
+                    redLight.material = this.materials.red;
+                } else if (this.northSouth.current === 'yellow') {
+                    yellowLight.material = this.materials.yellow;
+                } else if (this.northSouth.current === 'green') {
+                    greenLight.material = this.materials.green;
+                }
+            });
+        },
+        
+        updateUI() {
+            // 更新UI显示
+            const ewLight = document.getElementById('ew-light');
+            const nsLight = document.getElementById('ns-light');
+            const ewStatus = document.getElementById('ew-status');
+            const nsStatus = document.getElementById('ns-status');
+            const nextSwitch = document.getElementById('next-switch');
+            
+            // 重置所有灯的样式
+            ewLight.className = 'light-indicator';
+            nsLight.className = 'light-indicator';
+            
+            // 更新东西向
+            if (this.eastWest.current === 'red') {
+                ewLight.classList.add('light-red');
+                ewStatus.textContent = '红灯';
+            } else if (this.eastWest.current === 'yellow') {
+                ewLight.classList.add('light-yellow');
+                ewStatus.textContent = '黄灯';
+            } else if (this.eastWest.current === 'green') {
+                ewLight.classList.add('light-green');
+                ewStatus.textContent = '绿灯';
+            }
+            
+            // 更新南北向
+            if (this.northSouth.current === 'red') {
+                nsLight.classList.add('light-red');
+                nsStatus.textContent = '红灯';
+            } else if (this.northSouth.current === 'yellow') {
+                nsLight.classList.add('light-yellow');
+                nsStatus.textContent = '黄灯';
+            } else if (this.northSouth.current === 'green') {
+                nsLight.classList.add('light-green');
+                nsStatus.textContent = '绿灯';
+            }
+            
+            // 更新下次切换时间
+            const minNextChange = Math.min(this.eastWest.nextChange, this.northSouth.nextChange);
+            nextSwitch.textContent = Math.ceil(minNextChange);
+        },
+        
+        // 检查某个方向是否是红灯
+        isRedLight(direction) {
+            const isEastWest = direction === 'east' || direction === 'west';
+            
+            if (isEastWest) {
+                return this.eastWest.current === 'red' || this.eastWest.current === 'yellow';
+            } else {
+                return this.northSouth.current === 'red' || this.northSouth.current === 'yellow';
+            }
+        },
+        
+        // 检查某个方向是否是绿灯
+        isGreenLight(direction) {
+            const isEastWest = direction === 'east' || direction === 'west';
+            
+            if (isEastWest) {
+                return this.eastWest.current === 'green';
+            } else {
+                return this.northSouth.current === 'green';
+            }
+        }
+    };
+    
+    // ============================================
+    // 模块 6: 车辆管理
+    // ============================================
+    const VehicleManager = {
+        vehicles: [],
+        lastSpawnTime: 0,
+        
+        init() {
+            this.vehicles = [];
+            this.lastSpawnTime = 0;
+            DebugManager.log('success', '车辆管理器初始化完成');
+        },
+        
+        update(deltaTime) {
+            // 生成车辆
+            this.spawnVehicles(deltaTime);
+            
+            // 更新所有车辆
+            for (let i = this.vehicles.length - 1; i >= 0; i--) {
+                const vehicle = this.vehicles[i];
+                vehicle.update(deltaTime);
+                
+                // 检查是否超出边界
+                if (vehicle.isOutOfBounds()) {
+                    this.removeVehicle(vehicle, i);
+                }
+            }
+        },
+        
+        spawnVehicles(deltaTime) {
+            this.lastSpawnTime += deltaTime;
+            
+            const spawnInterval = 1 / Config.spawnRate;
+            if (this.lastSpawnTime >= spawnInterval) {
+                this.lastSpawnTime = 0;
+                
+                // 随机选择方向
+                const directions = ['north', 'south', 'east', 'west'];
+                const direction = directions[Math.floor(Math.random() * directions.length)];
+                
+                // 检查是否可以在该方向生成车辆
+                if (this.canSpawnVehicle(direction)) {
+                    const vehicle = new Vehicle(direction);
+                    this.vehicles.push(vehicle);
+                    
+                    DebugManager.log('info', `生成车辆: 方向=${direction}, 总车辆数=${this.vehicles.length}`);
+                }
+            }
+        },
+        
+        canSpawnVehicle(direction) {
+            const { roadConfig } = Config;
+            const spawnDistance = 5; // 生成点之间的最小距离
+            
+            for (const vehicle of this.vehicles) {
+                if (vehicle.direction !== direction) continue;
+                
+                const distance = this.getDistanceFromSpawn(vehicle, direction);
+                if (distance < spawnDistance) {
+                    return false;
+                }
+            }
+            
+            return true;
+        },
+        
+        getDistanceFromSpawn(vehicle, direction) {
+            const { roadConfig } = Config;
+            
+            switch (direction) {
+                case 'north':
+                    return roadConfig.roadLength - vehicle.mesh.position.z;
+                case 'south':
+                    return vehicle.mesh.position.z + roadConfig.roadLength;
+                case 'east':
+                    return vehicle.mesh.position.x + roadConfig.roadLength;
+                case 'west':
+                    return roadConfig.roadLength - vehicle.mesh.position.x;
+                default:
+                    return Infinity;
+            }
+        },
+        
+        removeVehicle(vehicle, index) {
+            // 记录统计数据
+            StatsManager.recordVehiclePassed(vehicle);
+            
+            // 从场景中移除
+            vehicle.remove();
+            
+            // 从数组中移除
+            if (index !== undefined) {
+                this.vehicles.splice(index, 1);
+            } else {
+                const idx = this.vehicles.indexOf(vehicle);
+                if (idx !== -1) {
+                    this.vehicles.splice(idx, 1);
+                }
+            }
+            
+            DebugManager.log('success', `车辆通过路口: 方向=${vehicle.direction}, 等待时间=${vehicle.totalWaitTime.toFixed(1)}秒`);
+        },
+        
+        // 获取同一车道前方的车辆
+        getVehicleAhead(currentVehicle) {
+            let minDistance = Infinity;
+            let vehicleAhead = null;
+            
+            for (const vehicle of this.vehicles) {
+                if (vehicle === currentVehicle) continue;
+                if (vehicle.direction !== currentVehicle.direction) continue;
+                
+                const distance = this.getDistanceToVehicle(currentVehicle, vehicle);
+                if (distance > 0 && distance < minDistance) {
+                    minDistance = distance;
+                    vehicleAhead = vehicle;
+                }
+            }
+            
+            return vehicleAhead;
+        },
+        
+        // 获取两辆车之间的距离
+        getDistanceToVehicle(vehicle1, vehicle2) {
+            switch (vehicle1.direction) {
+                case 'north':
+                    return vehicle1.mesh.position.z - vehicle2.mesh.position.z;
+                case 'south':
+                    return vehicle2.mesh.position.z - vehicle1.mesh.position.z;
+                case 'east':
+                    return vehicle2.mesh.position.x - vehicle1.mesh.position.x;
+                case 'west':
+                    return vehicle1.mesh.position.x - vehicle2.mesh.position.x;
+                default:
+                    return Infinity;
+            }
+        },
+        
+        // 红绿灯变化时检查车辆
+        checkTrafficLightChange() {
+            DebugManager.log('info', '检查车辆状态，准备启动绿灯方向的车辆');
+            
+            // 这里可以添加逻辑，确保绿灯方向的车辆按顺序启动
+            // 目前的车辆update逻辑已经处理了这种情况
+        },
+        
+        // 获取所有方向的排队长度
+        getQueueLengths() {
+            const queues = { north: 0, south: 0, east: 0, west: 0 };
+            
+            for (const vehicle of this.vehicles) {
+                if (vehicle.isWaiting) {
+                    queues[vehicle.direction]++;
+                }
+            }
+            
+            return queues;
+        }
+    };
+    
+    // ============================================
+    // 类: 车辆
+    // ============================================
+    class Vehicle {
+        constructor(direction) {
+            this.direction = direction;
+            this.speed = Config.vehicleSpeed;
+            this.isWaiting = false;
+            this.waitStartTime = 0;
+            this.totalWaitTime = 0;
+            this.travelStartTime = Date.now();
+            this.distanceTraveled = 0;
+            
+            // 创建车辆模型
+            this.createVehicleModel();
+            
+            // 设置初始位置
+            this.setInitialPosition();
+        }
+        
+        createVehicleModel() {
+            // 车身
+            const bodyGeometry = new THREE.BoxGeometry(1.5, 0.8, 0.8);
+            this.bodyMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x00ff00,
+                roughness: 0.7,
+                metalness: 0.3
+            });
+            const body = new THREE.Mesh(bodyGeometry, this.bodyMaterial);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            
+            // 车顶
+            const roofGeometry = new THREE.BoxGeometry(0.8, 0.5, 0.7);
+            const roofMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x333333,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+            roof.position.y = 0.4;
+            roof.castShadow = true;
+            
+            // 组合
+            this.mesh = new THREE.Group();
+            this.mesh.add(body);
+            this.mesh.add(roof);
+            
+            // 随机颜色
+            this.baseColor = new THREE.Color(
+                Math.random() * 0.5 + 0.3, 
+                Math.random() * 0.5 + 0.3, 
+                Math.random() * 0.5 + 0.3
+            );
+            this.updateColor(0);
+            
+            SceneManager.scene.add(this.mesh);
+        }
+        
+        setInitialPosition() {
+            const { roadConfig } = Config;
+            const laneOffset = roadConfig.laneWidth / 2;
+            
+            switch (this.direction) {
+                case 'north': // 从南向北
+                    this.mesh.position.set(laneOffset, 0.5, roadConfig.roadLength);
+                    this.mesh.rotation.y = -Math.PI / 2;
+                    break;
+                case 'south': // 从北向南
+                    this.mesh.position.set(-laneOffset, 0.5, -roadConfig.roadLength);
+                    this.mesh.rotation.y = Math.PI / 2;
+                    break;
+                case 'east': // 从西向东
+                    this.mesh.position.set(-roadConfig.roadLength, 0.5, -laneOffset);
+                    this.mesh.rotation.y = 0;
+                    break;
+                case 'west': // 从东向西
+                    this.mesh.position.set(roadConfig.roadLength, 0.5, laneOffset);
+                    this.mesh.rotation.y = Math.PI;
+                    break;
+            }
+        }
+        
+        update(deltaTime) {
+            const speed = this.speed * deltaTime;
+            let shouldMove = true;
+            
+            // 检查是否需要停车
+            const stopLineDistance = this.getDistanceToStopLine();
+            const isRedLight = TrafficLightManager.isRedLight(this.direction);
+            
+            // 详细的停车逻辑
+            if (isRedLight && stopLineDistance < 10 && stopLineDistance > 0) {
+                // 在红灯区域内，检查是否需要停车
+                
+                // 检查前方是否有车辆
+                const vehicleAhead = VehicleManager.getVehicleAhead(this);
+                
+                if (vehicleAhead) {
+                    // 前方有车辆，保持安全距离
+                    const distanceToAhead = VehicleManager.getDistanceToVehicle(this, vehicleAhead);
+                    
+                    // 安全距离 = 车辆长度 + 最小安全距离
+                    const safeDistance = 1.5 + Config.safeDistance; // 1.5是车身长度
+                    
+                    if (distanceToAhead < safeDistance) {
+                        shouldMove = false;
+                    }
+                } else if (stopLineDistance < 2) {
+                    // 前方没有车辆，但接近停止线
+                    shouldMove = false;
+                }
+            } else {
+                // 绿灯或不在红灯区域，检查前方车辆
+                const vehicleAhead = VehicleManager.getVehicleAhead(this);
+                
+                if (vehicleAhead) {
+                    const distanceToAhead = VehicleManager.getDistanceToVehicle(this, vehicleAhead);
+                    const safeDistance = 1.5 + Config.safeDistance;
+                    
+                    if (distanceToAhead < safeDistance) {
+                        shouldMove = false;
+                    }
+                }
+            }
+            
+            // 处理移动或等待状态
+            if (shouldMove) {
+                if (this.isWaiting) {
+                    // 从等待状态变为移动状态
+                    this.isWaiting = false;
+                    const waitDuration = (Date.now() - this.waitStartTime) / 1000;
+                    this.totalWaitTime += waitDuration;
+                    
+                    DebugManager.log('info', `车辆启动: 方向=${this.direction}, 等待了${waitDuration.toFixed(1)}秒`);
+                }
+                
+                // 移动车辆
+                this.move(speed);
+                this.distanceTraveled += speed;
+            } else {
+                if (!this.isWaiting) {
+                    // 从移动状态变为等待状态
+                    this.isWaiting = true;
+                    this.waitStartTime = Date.now();
+                    
+                    const reason = isRedLight ? '红灯' : '前方车辆';
+                    DebugManager.log('warning', `车辆停车: 方向=${this.direction}, 原因=${reason}, 距离停止线=${stopLineDistance.toFixed(1)}`);
+                }
+            }
+            
+            // 更新颜色（根据拥堵情况）
+            this.updateColor(this.isWaiting ? 1 : 0);
+        }
+        
+        move(speed) {
+            switch (this.direction) {
+                case 'north':
+                    this.mesh.position.z -= speed;
+                    break;
+                case 'south':
+                    this.mesh.position.z += speed;
+                    break;
+                case 'east':
+                    this.mesh.position.x += speed;
+                    break;
+                case 'west':
+                    this.mesh.position.x -= speed;
+                    break;
+            }
+        }
+        
+        getDistanceToStopLine() {
+            const { roadConfig } = Config;
+            const intersectionEdge = roadConfig.intersectionSize;
+            
+            switch (this.direction) {
+                case 'north':
+                    return this.mesh.position.z - (-intersectionEdge);
+                case 'south':
+                    return intersectionEdge - this.mesh.position.z;
+                case 'east':
+                    return intersectionEdge - this.mesh.position.x;
+                case 'west':
+                    return this.mesh.position.x - (-intersectionEdge);
+                default:
+                    return 100;
+            }
+        }
+        
+        updateColor(congestionLevel) {
+            // 0: 正常 (基础颜色)
+            // 1: 等待 (红色，根据等待时间深浅)
+            if (congestionLevel === 0) {
+                this.bodyMaterial.color.copy(this.baseColor);
+            } else if (congestionLevel === 1) {
+                // 等待时间越长，颜色越红
+                const currentWaitTime = this.isWaiting ? 
+                    (Date.now() - this.waitStartTime) / 1000 : 0;
+                
+                // 红色强度基于等待时间（0-10秒）
+                const intensity = Math.min(currentWaitTime / 10, 1);
+                
+                // 从黄色到红色的渐变
+                const r = 1;
+                const g = 1 - intensity;
+                const b = 0;
+                
+                this.bodyMaterial.color.setRGB(r, g, b);
+            }
+        }
+        
+        isOutOfBounds() {
+            const { roadConfig } = Config;
+            const bounds = roadConfig.roadLength + 5;
+            
+            switch (this.direction) {
+                case 'north':
+                    return this.mesh.position.z < -bounds;
+                case 'south':
+                    return this.mesh.position.z > bounds;
+                case 'east':
+                    return this.mesh.position.x > bounds;
+                case 'west':
+                    return this.mesh.position.x < -bounds;
+                default:
+                    return false;
+            }
+        }
+        
+        remove() {
+            SceneManager.scene.remove(this.mesh);
+        }
+    }
+    
+    // ============================================
+    // 模块 7: 统计管理
+    // ============================================
+    const StatsManager = {
+        stats: {
+            totalVehicles: 0,
+            passedVehicles: 0,
+            waitTimes: [],
+            queues: {
+                north: 0,
+                south: 0,
+                east: 0,
+                west: 0
+            }
+        },
+        
+        init() {
+            this.stats = {
+                totalVehicles: 0,
+                passedVehicles: 0,
+                waitTimes: [],
+                queues: {
+                    north: 0,
+                    south: 0,
+                    east: 0,
+                    west: 0
+                }
+            };
+            DebugManager.log('success', '统计管理器初始化完成');
+        },
+        
+        recordVehiclePassed(vehicle) {
+            this.stats.passedVehicles++;
+            
+            if (vehicle.totalWaitTime > 0) {
+                this.stats.waitTimes.push(vehicle.totalWaitTime);
+            }
+        },
+        
+        update() {
+            // 更新排队长度
+            this.stats.queues = VehicleManager.getQueueLengths();
+            
+            // 更新UI显示
+            this.updateUI();
+        },
+        
+        updateUI() {
+            const { stats } = this;
+            
+            // 更新基本统计
+            document.getElementById('total-vehicles').textContent = VehicleManager.vehicles.length;
+            document.getElementById('passed-vehicles').textContent = stats.passedVehicles;
+            
+            // 计算平均等待时间
+            if (stats.waitTimes.length > 0) {
+                const avgWaitTime = stats.waitTimes.reduce((a, b) => a + b, 0) / stats.waitTimes.length;
+                document.getElementById('avg-wait-time').textContent = avgWaitTime.toFixed(1) + ' 秒';
+            }
+            
+            // 计算平均速度
+            if (VehicleManager.vehicles.length > 0) {
+                let totalSpeed = 0;
+                let movingVehicles = 0;
+                
+                for (const vehicle of VehicleManager.vehicles) {
+                    if (!vehicle.isWaiting) {
+                        totalSpeed += vehicle.speed;
+                        movingVehicles++;
+                    }
+                }
+                
+                const avgSpeed = movingVehicles > 0 ? totalSpeed / movingVehicles : 0;
+                document.getElementById('avg-speed').textContent = avgSpeed.toFixed(1);
+            }
+            
+            // 更新各方向排队长度
+            const directions = ['north', 'south', 'east', 'west'];
+            
+            directions.forEach(dir => {
+                const queueElement = document.getElementById(`queue-${dir}`);
+                const count = stats.queues[dir];
+                
+                queueElement.textContent = count;
+                
+                // 设置拥堵颜色
+                queueElement.className = 'queue-value';
+                if (count < 3) {
+                    queueElement.classList.add('congestion-low');
+                } else if (count < 6) {
+                    queueElement.classList.add('congestion-medium');
+                } else if (count < 10) {
+                    queueElement.classList.add('congestion-high');
+                } else {
+                    queueElement.classList.add('congestion-critical');
+                }
+            });
+            
+            // 计算整体拥堵程度
+            const totalQueue = Object.values(stats.queues).reduce((a, b) => a + b, 0);
+            const congestionLevel = document.getElementById('congestion-level');
+            
+            congestionLevel.className = 'stat-value';
+            if (totalQueue < 5) {
+                congestionLevel.textContent = '低';
+                congestionLevel.classList.add('congestion-low');
+            } else if (totalQueue < 15) {
+                congestionLevel.textContent = '中';
+                congestionLevel.classList.add('congestion-medium');
+            } else if (totalQueue < 30) {
+                congestionLevel.textContent = '高';
+                congestionLevel.classList.add('congestion-high');
+            } else {
+                congestionLevel.textContent = '严重';
+                congestionLevel.classList.add('congestion-critical');
+            }
+        }
+    };
+    
+    // ============================================
+    // 模块 8: UI 控制
+    // ============================================
+    const UIController = {
+        init() {
+            this.setupEventListeners();
+            DebugManager.log('success', 'UI控制器初始化完成');
+        },
+        
+        setupEventListeners() {
+            // 车辆生成速度
+            document.getElementById('spawn-rate').addEventListener('input', function() {
+                Config.spawnRate = parseFloat(this.value);
+                document.getElementById('spawn-rate-value').textContent = this.value + ' 辆/秒';
+                DebugManager.log('info', `车辆生成速度调整为: ${this.value} 辆/秒`);
+            });
+            
+            // 红绿灯周期
+            document.getElementById('light-cycle').addEventListener('input', function() {
+                Config.lightCycle = parseInt(this.value);
+                document.getElementById('light-cycle-value').textContent = this.value + ' 秒';
+                DebugManager.log('info', `红绿灯周期调整为: ${this.value} 秒`);
+            });
+            
+            // 车辆速度
+            document.getElementById('vehicle-speed').addEventListener('input', function() {
+                Config.vehicleSpeed = parseFloat(this.value);
+                document.getElementById('vehicle-speed-value').textContent = this.value;
+                DebugManager.log('info', `车辆速度调整为: ${this.value}`);
+            });
+            
+            // 安全距离
+            document.getElementById('safe-distance').addEventListener('input', function() {
+                Config.safeDistance = parseFloat(this.value);
+                document.getElementById('safe-distance-value').textContent = this.value + ' 单位';
+                DebugManager.log('info', `安全距离调整为: ${this.value} 单位`);
+            });
+            
+            // 优先主干道模式
+            document.getElementById('priority-mode').addEventListener('change', function() {
+                Config.priorityMode = this.checked;
+                
+                // 重置红绿灯以应用新的时间分配
+                TrafficLightManager.reset();
+                
+                DebugManager.log('info', `优先主干道模式: ${this.checked ? '开启' : '关闭'}`);
+                
+                if (this.checked) {
+                    const baseGreenTime = Config.lightCycle - Config.yellowTime;
+                    const mainRoadGreen = baseGreenTime * Config.mainRoadMultiplier;
+                    const sideRoadGreen = baseGreenTime / Config.mainRoadMultiplier;
+                    DebugManager.log('info', `主干道绿灯: ${mainRoadGreen.toFixed(1)}秒, 次干道绿灯: ${sideRoadGreen.toFixed(1)}秒`);
+                }
+            });
+            
+            // 重置模拟
+            document.getElementById('reset-simulation').addEventListener('click', function() {
+                UIController.resetSimulation();
+            });
+        },
+        
+        resetSimulation() {
+            DebugManager.log('warning', '开始重置模拟...');
+            
+            // 清除所有车辆
+            for (const vehicle of VehicleManager.vehicles) {
+                vehicle.remove();
+            }
+            VehicleManager.vehicles.length = 0;
+            
+            // 重置统计
+            StatsManager.init();
+            
+            // 重置红绿灯
+            TrafficLightManager.reset();
+            
+            // 重置车辆生成计时器
+            VehicleManager.lastSpawnTime = 0;
+            
+            DebugManager.log('success', '模拟已重置完成');
+            
+            // 提示用户
+            alert('模拟已重置！');
+        }
+    };
+    
+    // ============================================
+    // 主程序
+    // ============================================
+    const App = {
+        lastTime: 0,
+        
+        init() {
+            DebugManager.log('info', '开始初始化3D交通流模拟...');
+            
+            // 初始化所有模块
+            SceneManager.init();
+            RoadManager.createRoads();
+            TrafficLightManager.init();
+            VehicleManager.init();
+            StatsManager.init();
+            UIController.init();
+            
+            DebugManager.log('success', '所有模块初始化完成');
+            DebugManager.log('info', '启动主循环...');
+            
+            // 启动动画循环
+            this.animate(0);
+        },
+        
+        animate(time) {
+            requestAnimationFrame((t) => this.animate(t));
+            
+            const deltaTime = (time - this.lastTime) / 1000;
+            this.lastTime = time;
+            
+            // 限制最大deltaTime，防止跳帧
+            const clampedDeltaTime = Math.min(deltaTime, 0.1);
+            
+            // 更新FPS统计
+            DebugManager.updateFPS(clampedDeltaTime);
+            
+            // 更新红绿灯
+            TrafficLightManager.update(clampedDeltaTime);
+            
+            // 更新车辆
+            VehicleManager.update(clampedDeltaTime);
+            
+            // 更新统计
+            StatsManager.update();
+            
+            // 更新调试面板
+            DebugManager.updateAll();
+            
+            // 渲染
+            SceneManager.render();
+        }
+    };
+    
+    // ============================================
+    // 错误处理和备用方案
+    // ============================================
+    function checkThreeJS() {
+        if (typeof THREE === 'undefined') {
+            console.error('Three.js 加载失败！');
+            
+            // 显示错误信息
+            const container = document.getElementById('canvas-container');
+            container.innerHTML = `
+                <div style="
+                    position: absolute;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    text-align: center;
+                    color: #fff;
+                    background-color: rgba(0, 0, 0, 0.8);
+                    padding: 30px;
+                    border-radius: 10px;
+                    z-index: 1000;
+                ">
+                    <h2 style="color: #ff6b6b; margin-bottom: 15px;">❌ Three.js 加载失败</h2>
+                    <p style="margin-bottom: 10px; color: #ccc;">无法从 CDN 加载 Three.js 库。</p>
+                    <p style="margin-bottom: 15px; color: #ccc;">请尝试以下解决方案：</p>
+                    <div style="text-align: left; background-color: rgba(255,255,255,0.1); padding: 15px; border-radius: 5px;">
+                        <p style="margin-bottom: 8px;">1. 检查网络连接</p>
+                        <p style="margin-bottom: 8px;">2. 尝试使用其他 CDN 源：</p>
+                        <p style="margin-left: 20px; margin-bottom: 8px; color: #00d4ff;">
+                            • https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js
+                        </p>
+                        <p style="margin-left: 20px; margin-bottom: 8px; color: #00d4ff;">
+                            • https://unpkg.com/three@0.128.0/build/three.min.js
+                        </p>
+                        <p style="margin-bottom: 8px;">3. 下载 Three.js 到本地：</p>
+                        <p style="margin-left: 20px; color: #00d4ff;">
+                            • 从 https://threejs.org/ 下载
+                        </p>
+                    </div>
+                </div>
+            `;
+            
+            return false;
+        }
+        return true;
+    }
+    
+    // 启动应用
+    window.addEventListener('load', function() {
+        // 检查 Three.js 是否加载成功
+        if (checkThreeJS()) {
+            // 初始化应用
+            App.init();
+        }
+    });
+    </script>
+</body>
+</html>
